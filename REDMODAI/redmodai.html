@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REDMOD AI — Mendeteksi yang Tak Terlihat</title>
+<meta name="description" content="REDMOD AI (Radiomics-based Early Detection Model) — deteksi dini kanker pankreas hingga 3 tahun sebelum diagnosis klinis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a1420;
+    --bg-panel:#0f1d2b;
+    --bg-panel-alt:#132534;
+    --teal:#2fd2c9;
+    --teal-dim:rgba(47,210,201,.14);
+    --amber:#f2a94c;
+    --coral:#e8664f;
+    --text:#e9f2f3;
+    --muted:#83a0ae;
+    --line:rgba(131,160,174,.18);
+    --serif:'Newsreader', serif;
+    --sans:'IBM Plex Sans', sans-serif;
+    --mono:'IBM Plex Mono', monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    line-height:1.6;
+    overflow-x:hidden;
+  }
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto;}
+    *{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important;}
+  }
+  a{color:inherit;}
+  img{max-width:100%;display:block;}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 28px;}
+  ::selection{background:var(--teal);color:#04141a;}
+
+  /* ---------- NAV ---------- */
+  .nav{
+    position:fixed; top:0; left:0; right:0; z-index:100;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 28px;
+    background:rgba(10,20,32,0);
+    border-bottom:1px solid transparent;
+    transition:background .35s ease, border-color .35s ease, padding .35s ease;
+  }
+  .nav.scrolled{
+    background:rgba(10,20,32,.86);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+    padding:12px 28px;
+  }
+  .nav-brand{
+    font-family:var(--mono); font-size:14px; letter-spacing:.08em;
+    display:flex; align-items:center; gap:8px; font-weight:500;
+  }
+  .nav-brand .dot{width:7px;height:7px;border-radius:50%;background:var(--teal); box-shadow:0 0 8px var(--teal); animation:pulse-dot 2.4s ease-in-out infinite;}
+  @keyframes pulse-dot{0%,100%{opacity:1;}50%{opacity:.35;}}
+  .nav-links{display:flex; gap:28px; font-size:13.5px; list-style:none;}
+  .nav-links a{
+    color:var(--muted); text-decoration:none; letter-spacing:.02em;
+    padding-bottom:3px; border-bottom:1px solid transparent; transition:color .2s, border-color .2s;
+  }
+  .nav-links a:hover{color:var(--text); border-color:var(--teal);}
+  .nav-toggle{display:none; background:none; border:none; color:var(--text); font-size:22px; cursor:pointer;}
+  @media (max-width:760px){
+    .nav-links{
+      position:fixed; top:0; right:0; height:100vh; width:min(78vw,300px);
+      background:var(--bg-panel); flex-direction:column; padding:90px 32px 32px;
+      transform:translateX(100%); transition:transform .35s ease; gap:22px;
+      border-left:1px solid var(--line);
+    }
+    .nav-links.open{transform:translateX(0);}
+    .nav-toggle{display:block; z-index:101;}
+  }
+
+  /* ---------- HERO ---------- */
+  .hero{
+    position:relative; min-height:100vh; display:flex; flex-direction:column; justify-content:center;
+    padding:140px 0 80px; overflow:hidden;
+  }
+  .hero-bg-grid{
+    position:absolute; inset:0; z-index:0;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:42px 42px;
+    -webkit-mask-image:radial-gradient(ellipse 70% 55% at 60% 40%, black 10%, transparent 75%);
+    mask-image:radial-gradient(ellipse 70% 55% at 60% 40%, black 10%, transparent 75%);
+    opacity:.55;
+  }
+  .hero-scanline{
+    position:absolute; left:0; right:0; height:120px; z-index:0;
+    background:linear-gradient(180deg, transparent, var(--teal-dim), transparent);
+    animation:scan-move 7s linear infinite;
+    pointer-events:none;
+  }
+  @keyframes scan-move{0%{top:-120px;}100%{top:100%;}}
+  .hero-inner{position:relative; z-index:1;}
+  .eyebrow{
+    font-family:var(--mono); font-size:12.5px; letter-spacing:.14em; color:var(--teal);
+    text-transform:uppercase; display:flex; align-items:center; gap:10px; margin-bottom:22px;
+  }
+  .eyebrow::before{content:''; width:26px; height:1px; background:var(--teal);}
+  h1.hero-title{
+    font-family:var(--serif); font-weight:500; font-size:clamp(2.6rem,7vw,5.2rem);
+    line-height:1.03; letter-spacing:-.01em; max-width:920px;
+  }
+  h1.hero-title em{font-style:italic; color:var(--teal); font-weight:400;}
+  .hero-sub{
+    font-size:clamp(1rem,1.6vw,1.2rem); color:var(--muted); max-width:560px; margin-top:26px;
+    font-weight:400;
+  }
+  .hero-cta{display:flex; gap:16px; margin-top:40px; flex-wrap:wrap; align-items:center;}
+  .btn{
+    display:inline-flex; align-items:center; gap:8px;
+    padding:13px 26px; border-radius:2px; font-size:14px; font-weight:500;
+    text-decoration:none; cursor:pointer; border:1px solid transparent; transition:all .22s ease;
+    font-family:var(--sans);
+  }
+  .btn-primary{background:var(--teal); color:#04141a;}
+  .btn-primary:hover{background:#3fe0d6; transform:translateY(-1px);}
+  .btn-ghost{border-color:var(--line); color:var(--text);}
+  .btn-ghost:hover{border-color:var(--teal); color:var(--teal);}
+
+  .hero-stats{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:0; margin-top:74px;
+    border-top:1px solid var(--line); padding-top:26px; max-width:760px;
+  }
+  .hero-stats div:not(:last-child){border-right:1px solid var(--line);}
+  .hero-stats div{padding-right:22px;}
+  .hstat-num{font-family:var(--mono); font-size:clamp(1.5rem,3vw,2.1rem); color:var(--teal); font-weight:500;}
+  .hstat-label{font-size:12.5px; color:var(--muted); margin-top:6px; line-height:1.4;}
+
+  /* ---------- SIGNATURE REVEAL PANEL ---------- */
+  .reveal-section{padding:100px 0 40px; position:relative;}
+  .reveal-grid{display:grid; grid-template-columns:1fr 1fr; gap:60px; align-items:center;}
+  @media (max-width:860px){.reveal-grid{grid-template-columns:1fr; gap:40px;}}
+  .reveal-panel{
+    position:relative; aspect-ratio:1/1; border-radius:3px; overflow:hidden;
+    border:1px solid var(--line); cursor:crosshair; background:#000;
+    touch-action:none;
+  }
+  .reveal-layer{position:absolute; inset:0; width:100%; height:100%;}
+  .reveal-base{
+    background:
+      radial-gradient(ellipse 60% 45% at 50% 55%, #3a4650 0%, #24303a 45%, #12191f 100%);
+    filter:grayscale(1) contrast(1.05);
+  }
+  .reveal-base svg{width:100%; height:100%;}
+  .reveal-hidden{
+    background:
+      radial-gradient(ellipse 60% 45% at 50% 55%, rgba(47,210,201,.9) 0%, rgba(242,169,76,.55) 40%, transparent 72%);
+    -webkit-mask-image:radial-gradient(circle 90px at var(--mx,50%) var(--my,50%), black 0%, black 35%, transparent 75%);
+    mask-image:radial-gradient(circle 90px at var(--mx,50%) var(--my,50%), black 0%, black 35%, transparent 75%);
+    mix-blend-mode:screen;
+  }
+  .reveal-hidden svg{width:100%; height:100%;}
+  .reveal-hint{
+    position:absolute; bottom:16px; left:16px; right:16px;
+    font-family:var(--mono); font-size:11px; color:var(--muted);
+    display:flex; justify-content:space-between; pointer-events:none;
+    letter-spacing:.03em;
+  }
+  .reveal-copy .kicker{font-family:var(--mono); font-size:12px; color:var(--amber); letter-spacing:.1em; text-transform:uppercase;}
+  .reveal-copy h2{font-family:var(--serif); font-size:clamp(1.7rem,3vw,2.4rem); font-weight:500; margin:14px 0 18px; line-height:1.2;}
+  .reveal-copy p{color:var(--muted); font-size:15.5px; max-width:460px;}
+
+  /* ---------- SECTION GENERIC ---------- */
+  .section{padding:100px 0;}
+  .section-alt{background:var(--bg-panel);}
+  .section-head{max-width:640px; margin-bottom:56px;}
+  .section-head .kicker{font-family:var(--mono); font-size:12px; color:var(--teal); letter-spacing:.12em; text-transform:uppercase;}
+  .section-head h2{font-family:var(--serif); font-size:clamp(1.9rem,3.4vw,2.7rem); font-weight:500; margin-top:14px; line-height:1.15;}
+  .section-head p{color:var(--muted); margin-top:16px; font-size:15.5px;}
+
+  /* ---------- TEAM CAROUSEL ---------- */
+  .team-wrap{position:relative; max-width:640px; margin:0 auto;}
+  .team-track{overflow:hidden; border-radius:3px; border:1px solid var(--line);}
+  .team-slides{display:flex; transition:transform .5s cubic-bezier(.65,0,.35,1);}
+  .team-card{
+    min-width:100%; background:var(--bg-panel-alt); padding:52px 40px; text-align:center;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  .team-avatar{
+    width:104px; height:104px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:var(--teal-dim); border:1px solid var(--teal); color:var(--teal);
+    font-family:var(--serif); font-size:2.1rem; font-weight:500; margin-bottom:22px;
+    object-fit:cover; overflow:hidden;
+  }
+  .team-card h3{font-family:var(--serif); font-size:1.5rem; font-weight:500;}
+  .team-role{font-family:var(--mono); font-size:12px; color:var(--amber); letter-spacing:.06em; margin-top:8px; text-transform:uppercase;}
+  .team-desc{color:var(--muted); font-size:14px; margin-top:16px; max-width:380px;}
+  .team-nav{display:flex; align-items:center; justify-content:center; gap:22px; margin-top:28px;}
+  .team-arrow{
+    width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:transparent;
+    color:var(--text); font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+    transition:border-color .2s, color .2s;
+  }
+  .team-arrow:hover{border-color:var(--teal); color:var(--teal);}
+  .team-dots{display:flex; gap:9px;}
+  .team-dot{width:7px; height:7px; border-radius:50%; background:var(--line); border:none; cursor:pointer; padding:0; transition:background .2s, transform .2s;}
+  .team-dot.active{background:var(--teal); transform:scale(1.3);}
+
+  /* ---------- LATAR BELAKANG STATS ---------- */
+  .stat-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--line); border:1px solid var(--line);}
+  @media (max-width:860px){.stat-grid{grid-template-columns:repeat(2,1fr);}}
+  .stat-cell{background:var(--bg); padding:32px 24px;}
+  .stat-cell .num{font-family:var(--mono); font-size:clamp(1.7rem,3vw,2.3rem); color:var(--coral); font-weight:500;}
+  .stat-cell .lbl{font-size:13px; color:var(--muted); margin-top:10px; line-height:1.5;}
+  .lede{font-size:16.5px; color:var(--text); max-width:760px; margin-top:44px;}
+  .lede strong{color:var(--amber); font-weight:600;}
+
+  /* ---------- CARA KERJA ---------- */
+  .flow{display:flex; flex-direction:column; gap:0; margin-top:20px;}
+  .flow-step{
+    display:grid; grid-template-columns:64px 1fr 220px; gap:28px; align-items:center;
+    padding:34px 0; border-top:1px solid var(--line);
+  }
+  .flow-step:last-child{border-bottom:1px solid var(--line);}
+  @media (max-width:760px){.flow-step{grid-template-columns:44px 1fr; }.flow-step .flow-icon-box{grid-row:1/3;} .flow-visual{display:none;}}
+  .flow-index{font-family:var(--mono); font-size:13px; color:var(--muted);}
+  .flow-icon-box{
+    width:56px; height:56px; border-radius:50%; border:1px solid var(--teal); color:var(--teal);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .flow-icon-box svg{width:26px; height:26px;}
+  .flow-text h3{font-family:var(--serif); font-size:1.3rem; font-weight:500; margin-bottom:8px;}
+  .flow-text p{color:var(--muted); font-size:14.5px; max-width:520px;}
+  .flow-visual{justify-self:end;}
+  .flow-visual svg{width:180px; height:80px;}
+
+  /* ---------- KEUNGGULAN CARDS ---------- */
+  .adv-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line); margin-top:10px;}
+  @media (max-width:900px){.adv-grid{grid-template-columns:repeat(2,1fr);}}
+  @media (max-width:600px){.adv-grid{grid-template-columns:1fr;}}
+  .adv-card{background:var(--bg-panel); padding:34px 28px; transition:background .25s;}
+  .adv-card:hover{background:var(--bg-panel-alt);}
+  .adv-icon{color:var(--teal); font-family:var(--mono); font-size:12px; letter-spacing:.08em;}
+  .adv-card h3{font-family:var(--serif); font-size:1.2rem; font-weight:500; margin:14px 0 10px; line-height:1.3;}
+  .adv-card p{color:var(--muted); font-size:14px;}
+
+  /* ---------- BUKTI ILMIAH ---------- */
+  .evidence-grid{display:grid; grid-template-columns:1fr 1fr; gap:60px; align-items:start;}
+  @media (max-width:860px){.evidence-grid{grid-template-columns:1fr;}}
+  .ev-stat{border-left:2px solid var(--teal); padding-left:20px; margin-bottom:28px;}
+  .ev-stat .num{font-family:var(--mono); font-size:2rem; color:var(--teal); font-weight:500;}
+  .ev-stat .lbl{color:var(--muted); font-size:14px; margin-top:4px;}
+  .bio-note{
+    background:var(--bg-panel-alt); border:1px solid var(--line); border-radius:3px; padding:28px;
+    font-family:var(--serif); font-style:italic; font-size:1.05rem; line-height:1.6; color:#cfe3e6;
+  }
+  .bio-note span{display:block; font-family:var(--mono); font-style:normal; font-size:11.5px; color:var(--amber); margin-top:16px; letter-spacing:.05em;}
+
+  /* ---------- SUMBER ---------- */
+  .source-list{list-style:none; margin-top:10px; border-top:1px solid var(--line);}
+  .source-list li{
+    display:flex; gap:18px; padding:20px 0; border-bottom:1px solid var(--line);
+    font-size:14.5px; align-items:baseline; flex-wrap:wrap;
+  }
+  .source-list .sidx{font-family:var(--mono); color:var(--teal); min-width:26px;}
+  .source-list a{color:var(--text); text-decoration:none; border-bottom:1px solid var(--line); word-break:break-word;}
+  .source-list a:hover{border-color:var(--teal); color:var(--teal);}
+  .source-list .stitle{color:var(--muted); font-size:12.5px; display:block; margin-top:3px; font-family:var(--mono);}
+
+  /* ---------- FOOTER ---------- */
+  footer{padding:56px 0 40px; border-top:1px solid var(--line);}
+  .footer-inner{display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;}
+  .footer-brand{font-family:var(--mono); font-size:13px; color:var(--muted);}
+  .footer-brand strong{color:var(--text);}
+  .back-top{font-family:var(--mono); font-size:12px; color:var(--muted); text-decoration:none; border-bottom:1px solid var(--line);}
+  .back-top:hover{color:var(--teal); border-color:var(--teal);}
+
+  .reveal-on-scroll{opacity:0; transform:translateY(18px); transition:opacity .7s ease, transform .7s ease;}
+  .reveal-on-scroll.in{opacity:1; transform:translateY(0);}
+</style>
+</head>
+<body>
+
+<nav class="nav" id="nav">
+  <div class="nav-brand"><span class="dot"></span>REDMOD&nbsp;AI</div>
+  <ul class="nav-links" id="navLinks">
+    <li><a href="#home" onclick="closeNav()">Home</a></li>
+    <li><a href="#latar" onclick="closeNav()">Latar Belakang</a></li>
+    <li><a href="#carakerja" onclick="closeNav()">Cara Kerja</a></li>
+    <li><a href="#keunggulan" onclick="closeNav()">Keunggulan</a></li>
+    <li><a href="#bukti" onclick="closeNav()">Bukti Ilmiah</a></li>
+    <li><a href="#sumber" onclick="closeNav()">Sumber</a></li>
+  </ul>
+  <button class="nav-toggle" id="navToggle" aria-label="Buka menu">☰</button>
+</nav>
+
+<!-- ============ HERO / HOME ============ -->
+<section class="hero" id="home">
+  <div class="hero-bg-grid"></div>
+  <div class="hero-scanline"></div>
+  <div class="wrap hero-inner">
+    <div class="eyebrow"> <em> Radiomics-based Early Detection Model</em></div>
+    <h1 class="hero-title">Mendeteksi kanker pankreas <em>sebelum ia terlihat.</em></h1>
+    <p class="hero-sub">REDMOD AI membaca ribuan pola tekstur mikroskopis pada CT scan rutin seperti sinyal yang luput dari mata manusia, namun sudah muncul hingga 3 tahun sebelum diagnosis klinis ditegakkan.</p>
+    <div class="hero-cta">
+      <a href="#latar" class="btn btn-primary">Pelajari Materinya ↓</a>
+      <a href="#carakerja" class="btn btn-ghost">Lihat Cara Kerja</a>
+    </div>
+    <div class="hero-stats">
+      <div><div class="hstat-num">3 Tahun</div><div class="hstat-label">Peringatan dini sebelum diagnosis klinis.</div></div>
+      <div><div class="hstat-num">73%</div><div class="hstat-label">Sensitivitas mendeteksi kanker tersembunyi.</div></div>
+      <div><div class="hstat-num">87,5%</div><div class="hstat-label">Spesifisitas pada validasi data eksternal NIH.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SIGNATURE REVEAL ============ -->
+<section class="reveal-section wrap">
+  <div class="reveal-grid">
+    <div class="reveal-panel" id="revealPanel">
+      <div class="reveal-layer reveal-base">
+        <svg viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.06 0"/></filter>
+          </defs>
+          <rect width="300" height="300" fill="#141f28"/>
+          <ellipse cx="150" cy="165" rx="95" ry="68" fill="#26333d"/>
+          <rect width="300" height="300" filter="url(#grain)"/>
+        </svg>
+      </div>
+      <div class="reveal-layer reveal-hidden" id="revealHidden">
+        <svg viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice">
+          <ellipse cx="150" cy="165" rx="90" ry="60" fill="none" stroke="#2fd2c9" stroke-width="1"/>
+          <ellipse cx="150" cy="165" rx="65" ry="42" fill="none" stroke="#2fd2c9" stroke-width="1" opacity="0.8"/>
+          <ellipse cx="170" cy="150" rx="14" ry="10" fill="#f2a94c" opacity="0.9"/>
+          <ellipse cx="170" cy="150" rx="24" ry="18" fill="none" stroke="#f2a94c" stroke-width="1" opacity="0.6"/>
+        </svg>
+      </div>
+      <div class="reveal-hint"><span>CT SCAN — GRAYSCALE</span><span>GESER UNTUK MENYINGKAP TEKSTUR</span></div>
+    </div>
+    <div class="reveal-copy">
+      <div class="kicker">Yang tak terlihat mata</div>
+      <h2>Perubahan sudah dimulai, jauh sebelum tumor terbentuk.</h2>
+      <p>Pada citra CT scan biasa, jaringan pankreas yang mengalami <em>remodeling stroma</em> tampak normal secara kasat mata. REDMOD AI membaca pola tekstur mikroskopis di baliknya. Geser kursor atau jari Kamu pada panel di samping untuk merasakan analoginya.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TEAM ============ -->
+<section class="section" id="tim">
+  <div class="wrap">
+    <div class="section-head" style="text-align:center; margin-left:auto; margin-right:auto;">
+      <div class="kicker">Tim Penyusun</div>
+      <h2>MAKABI</h2>
+      <p style="margin-left:auto;margin-right:auto;"></p>
+    </div>
+
+    <div class="team-wrap">
+      <div class="team-track">
+        <div class="team-slides" id="teamSlides">
+          <div class="team-card">
+            <img class="team-avatar" src="C:\Users\ACER\OneDrive\文档\REDMODAI\TEAM\fina.jpeg" alt="Foto Nama Anggota 1">
+            <h3>Ni Putu Fina Ekayanti</h3>
+            <div class="team-role">SMA NEGERI 1 MENGWI · 0091746071</div>
+            <p class="team-desc"></p>
+          </div>
+          <div class="team-card">
+            <img class="team-avatar" src="C:\Users\ACER\OneDrive\文档\REDMODAI\TEAM\j1.jpg" alt="Foto Nama Anggota 2">
+            <h3>Ida Ayu Gede Bunga Maharani</h3>
+            <div class="team-role">SMA NEGERI 1 MENGWI · 0091746071</div>
+            <p class="team-desc"></p>
+          </div>
+          <div class="team-card">
+            <img class="team-avatar" src="C:\Users\ACER\OneDrive\文档\REDMODAI\TEAM\j1.jpg" alt="Foto Nama Anggota 3">
+            <h3>Ni Made Aina Putri Nalani</h3>
+            <div class="team-role">SMA NEGERI 1 MENGWI · 0097297078</div>
+            <p class="team-desc"></p>
+          </div>
+        </div>
+      </div>
+      <div class="team-nav">
+        <button class="team-arrow" id="teamPrev" aria-label="Sebelumnya">←</button>
+        <div class="team-dots" id="teamDots"></div>
+        <button class="team-arrow" id="teamNext" aria-label="Berikutnya">→</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LATAR BELAKANG ============ -->
+<section class="section section-alt" id="latar">
+  <div class="wrap">
+    <div class="section-head reveal-on-scroll">
+      <div class="kicker">01 — Latar Belakang</div>
+      <h2>Kanker Paling Senyap dan Paling Mematikan</h2>
+      <p>Kanker pankreas jarang menimbulkan gejala di tahap awal. Saat gejala muncul, kanker seringkali sudah menyebar dan pemindaian konvensional pun sulit mendeteksinya.</p>
+    </div>
+
+    <div class="stat-grid reveal-on-scroll">
+      <div class="stat-cell"><div class="num">#11</div><div class="lbl">Penyebab kematian akibat kanker terbesar di Indonesia.</div></div>
+      <div class="stat-cell"><div class="num">&gt;85%</div><div class="lbl">Pasien baru terdiagnosis setelah kanker bermetastasis.</div></div>
+      <div class="stat-cell"><div class="num">&lt;15%</div><div class="lbl">Angka harapan hidup 5 tahun bagi penderita.</div></div>
+      <div class="stat-cell"><div class="num">20×</div><div class="lbl">Risiko jangka pendek pada pasien new-onset diabetes.</div></div>
+    </div>
+
+    <p class="lede reveal-on-scroll">Di Amerika Serikat, risiko seumur hidup terkena kanker pankreas sekitar <strong>1,4%</strong>, dan penyakit ini diproyeksikan menjadi <strong>penyebab kematian akibat kanker terbesar kedua pada 2030</strong>. Secara global, terdapat sekitar <strong>510.000 kasus baru</strong> setiap tahunnya. Tantangan terbesarnya adalah CT scan konvensional kerap gagal mendeteksi tumor pada tahap praklinis, karena pankreas masih tampak normal secara visual saat tumor masih sangat kecil.</p>
+  </div>
+</section>
+
+<!-- ============ INOVASI INTRO ============ -->
+<section class="section" id="inovasi">
+  <div class="wrap">
+    <div class="section-head reveal-on-scroll">
+      <div class="kicker">02 — Inovasi</div>
+      <h2>REDMOD AI, Sang "Mata Kedua"</h2>
+      <p style="max-width:720px;">Dikembangkan oleh para peneliti di Mayo Clinic, REDMOD AI (<em style="font-style:italic;">Radiomics-based Early Detection Model</em>) adalah sistem kecerdasan buatan yang dilatih untuk mendeteksi tanda-tanda awal kanker pankreas secara otomatis dari hasil CT scan rutin, bekerja sebagai opini kedua di latar belakang, tanpa menambah beban dokter radiologi. Sistem ini mampu memberikan peringatan dini rata-rata <strong style="color:var(--amber)">16 bulan hingga 3 tahun</strong> sebelum diagnosis klinis resmi ditegakkan, jendela waktu krusial di mana operasi pengangkatan kanker masih sangat mungkin dilakukan.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CARA KERJA ============ -->
+<section class="section section-alt" id="carakerja">
+  <div class="wrap">
+    <div class="section-head reveal-on-scroll">
+      <div class="kicker">03 — Cara Kerja</div>
+      <h2>Empat Tahap, dari Citra Menjadi Skor Risiko.</h2>
+      <p>Proses ini berjalan otomatis dan berurutan. Setiap tahap menyaring data menjadi sinyal yang semakin tajam.</p>
+    </div>
+
+    <div class="flow reveal-on-scroll">
+      <div class="flow-step">
+        <div class="flow-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 9v11"/></svg></div>
+        <div class="flow-text">
+          <h3>01. Segmentasi Otomatis</h3>
+          <p>Organ pankreas dipotong dan dipisahkan secara tiga dimensi (3D) dari hasil CT scan perut secara otomatis, tanpa digambar manual oleh dokter.</p>
+        </div>
+        <div class="flow-visual">
+          <svg viewBox="0 0 180 80"><rect x="10" y="15" width="50" height="50" fill="none" stroke="#2fd2c9" stroke-width="1"/><ellipse cx="35" cy="40" rx="16" ry="12" fill="#2fd2c9" opacity="0.35"/><path d="M65 40 H110" stroke="#7c93ae" stroke-width="1" stroke-dasharray="3 3"/><ellipse cx="145" cy="40" rx="20" ry="15" fill="none" stroke="#f2a94c" stroke-width="1.5"/></svg>
+        </div>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg></div>
+        <div class="flow-text">
+          <h3>02. Ekstraksi Fitur Makro &amp; Mikro</h3>
+          <p>AI mengekstrak 968 fitur tekstur kuantitatif dari citra 3D menggunakan penyaringan <em>wavelet</em>, memecah gambar ke berbagai frekuensi ruang untuk mengungkap pola jaringan tersembunyi.</p>
+        </div>
+        <div class="flow-visual">
+          <svg viewBox="0 0 180 80"><polyline points="10,40 25,15 40,55 55,20 70,60 85,10 100,45 115,25 130,50 145,30 160,40" fill="none" stroke="#2fd2c9" stroke-width="1.3"/></svg>
+        </div>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M8 12h12M12 18h8"/></svg></div>
+        <div class="flow-text">
+          <h3>03. Penyaringan Fitur Utama</h3>
+          <p>Algoritma mRMR (<em>Minimum Redundancy Maximum Relevance</em>) menyaring 968 fitur menjadi 40 fitur paling akurat dengan sinyal prediksi kanker terkuat.</p>
+        </div>
+        <div class="flow-visual">
+          <svg viewBox="0 0 180 80">
+            <g fill="#7c93ae" opacity="0.5">
+              <circle cx="20" cy="20" r="3"/><circle cx="35" cy="30" r="3"/><circle cx="20" cy="45" r="3"/><circle cx="45" cy="15" r="3"/><circle cx="55" cy="50" r="3"/><circle cx="30" cy="60" r="3"/>
+            </g>
+            <path d="M65 40 H110" stroke="#7c93ae" stroke-width="1" stroke-dasharray="3 3"/>
+            <g fill="#f2a94c"><circle cx="140" cy="30" r="4"/><circle cx="155" cy="45" r="4"/><circle cx="130" cy="50" r="4"/></g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+        <div class="flow-text">
+          <h3>04. Klasifikasi &amp; Skor Risiko</h3>
+          <p>Tiga algoritma yaitu Logistic Regression, Random Forest, dan XGBoost. Tiga algoritma tersebut digabungkan untuk menghasilkan skor risiko 0–1. Jika melewati ambang batas, sistem memberi peringatan dini kepada dokter.</p>
+        </div>
+        <div class="flow-visual">
+          <svg viewBox="0 0 180 80">
+            <rect x="10" y="55" width="160" height="6" fill="#1c2c37"/>
+            <rect x="10" y="55" width="118" height="6" fill="#f2a94c"/>
+            <circle cx="128" cy="58" r="6" fill="#0a1420" stroke="#f2a94c" stroke-width="1.5"/>
+            <text x="10" y="35" fill="#83a0ae" font-size="10" font-family="monospace">0.0</text>
+            <text x="150" y="35" fill="#83a0ae" font-size="10" font-family="monospace">1.0</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ KEUNGGULAN ============ -->
+<section class="section" id="keunggulan">
+  <div class="wrap">
+    <div class="section-head reveal-on-scroll">
+      <div class="kicker">04 — Keunggulan</div>
+      <h2>Mengapa ini Penting Secara Klinis</h2>
+    </div>
+    <div class="adv-grid reveal-on-scroll">
+      <div class="adv-card">
+        <div class="adv-icon">01</div>
+        <h3>Deteksi jauh lebih awal</h3>
+        <p>Mampu memberi sinyal hingga 3 tahun sebelum tumor terlihat, membuka peluang kesembuhan yang jauh lebih besar.</p>
+      </div>
+      <div class="adv-card">
+        <div class="adv-icon">02</div>
+        <h3>Sensitivitas 2–3× lipat</h3>
+        <p>Mendeteksi 73% kanker tersembunyi. Pada pemindaian 2 tahun sebelum diagnosis, sensitivitas melonjak ke 68,0% vs 23,0% diagnosis manual.</p>
+      </div>
+      <div class="adv-card">
+        <div class="adv-icon">03</div>
+        <h3>Sepenuhnya otomatis</h3>
+        <p>Memproses ribuan pemindaian secara paralel di latar belakang rumah sakit, tanpa menambah beban kerja dokter.</p>
+      </div>
+      <div class="adv-card">
+        <div class="adv-icon">04</div>
+        <h3>Fleksibel sesuai kebutuhan</h3>
+        <p>Ambang batas dapat diturunkan untuk skrining awal (maksimalkan sensitivitas) atau dinaikkan sebelum tindakan invasif (maksimalkan spesifisitas).</p>
+      </div>
+      <div class="adv-card">
+        <div class="adv-icon">05</div>
+        <h3>Konsisten &amp; stabil</h3>
+        <p>Tingkat konkordansi 90–92%, bahkan pada CT scan berulang dengan jeda waktu berbulan-bulan dan alat pemindai berbeda.</p>
+      </div>
+      <div class="adv-card">
+        <div class="adv-icon">06</div>
+        <h3>Skalabel untuk skrining massal</h3>
+        <p>Berpotensi diterapkan sebagai lapisan skrining tambahan pada CT scan rutin yang sudah dilakukan untuk keperluan lain.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BUKTI ILMIAH ============ -->
+<section class="section section-alt" id="bukti">
+  <div class="wrap">
+    <div class="section-head reveal-on-scroll">
+      <div class="kicker">05 — Bukti Ilmiah</div>
+      <h2>Diuji Lintas Institusi, Bukan Sekadar "Pintar Kandang"</h2>
+    </div>
+
+    <div class="evidence-grid reveal-on-scroll">
+      <div>
+        <div class="ev-stat">
+          <div class="num">81,3%</div>
+          <div class="lbl">Spesifisitas pada uji coba 539 pasien dari jaringan Mayo Clinic dapat dipertahankan.</div>
+        </div>
+        <div class="ev-stat">
+          <div class="num">87,5%</div>
+          <div class="lbl">Spesifisitas pada 80 pasien data eksternal <em>National Institutes of Health</em> (NIH) yang menggunakan mesin &amp; protokol berbeda tetap sama.</div>
+        </div>
+        <div class="ev-stat">
+          <div class="num">90–92%</div>
+          <div class="lbl">Tingkat konkordansi (konsistensi) antar-pemindaian.</div>
+        </div>
+      </div>
+      <div class="bio-note">
+        Jauh sebelum massa tumor padat terbentuk, lingkungan mikro di sekitar sel kanker sudah berubah, terjadi <em>remodeling stroma</em> dan <em>reaksi desmoplastik</em>seperti penataan ulang matriks ekstraseluler, penebalan jaringan ikat, dan pergeseran kepadatan sel pada skala mikroskopis. Perubahan inilah yang tak terlihat mata, namun tertangkap oleh filter matematis REDMOD AI.
+        <span>— Dr. Goenka, Peneliti REDMOD AI, Mayo Clinic.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SUMBER ============ -->
+<section class="section" id="sumber">
+  <div class="wrap">
+    <div class="section-head reveal-on-scroll">
+      <div class="kicker">Referensi</div>
+      <h2>Sumber</h2>
+    </div>
+    <ul class="source-list reveal-on-scroll">
+      <li>
+        <span class="sidx">01</span>
+        <div>
+          <a href="https://newsnetwork.mayoclinic.org/discussion/mayo-clinic-ai-detects-pancreatic-cancer-up-to-3-years-before-diagnosis-in-landmark-validation-study/" target="_blank" rel="noopener">Mayo Clinic AI detects pancreatic cancer up to 3 years before diagnosis</a>
+          <span class="stitle"><em>Mayo Clinic News Network</em></span>
+        </div>
+      </li>
+      <li>
+        <span class="sidx">02</span>
+        <div>
+          <a href="https://gut.bmj.com/content/early/2026/04/22/gutjnl-2025-337266" target="_blank" rel="noopener">Publikasi ilmiah REDMOD AI</a>
+          <span class="stitle"><em>Gut (BMJ Journals)</em></span>
+        </div>
+      </li>
+      <li>
+        <span class="sidx">03</span>
+        <div>
+          <a href="https://www.insideprecisionmedicine.com/topics/oncology/mayo-clinics-redmod-ai-doubles-early-detection-sensitivity-in-pancreatic-cancer/" target="_blank" rel="noopener">Mayo Clinic's REDMOD AI doubles early detection sensitivity</a>
+          <span class="stitle"><em>Inside Precision Medicine</em></span>
+        </div>
+      </li>
+      <li>
+        <span class="sidx">04</span>
+        <div>
+          <a href="https://share.google/3dAwIOsgLpC2u64j3" target="_blank" rel="noopener">Statistik kanker pankreas dunia — 510.992 kasus baru</a>
+          <span class="stitle"><em>World Cancer Research Fund</em></span>
+        </div>
+      </li>
+      <li>
+        <span class="sidx">05</span>
+        <div>
+          <a href="https://share.google/zoKhY5cuYgntbh4Yi" target="_blank" rel="noopener">Kanker pankreas sebagai penyebab kematian kanker ke-11 di Indonesia</a>
+          <span class="stitle">Instagram</span>
+        </div>
+      </li>
+      <li>
+        <span class="sidx">06</span>
+        <div>
+          <a href="https://share.google/QLJQoCfxqhdhn8kl4" target="_blank" rel="noopener">Risiko seumur hidup kanker pankreas di Amerika Serikat — 1,4%</a>
+          <span class="stitle"><em>National Cancer Institute</em></span>
+        </div>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap footer-inner">
+    <div class="footer-brand"><strong>REDMOD AI</strong> — <em>Radiomics-based Early Detection Model Artifisial Intelligence</em></div>
+    <a href="#home" class="back-top">↑ Kembali ke atas</a>
+  </div>
+</footer>
+
+<script>
+  // Nav scroll state + mobile toggle
+  const nav = document.getElementById('nav');
+  window.addEventListener('scroll', () => {
+    nav.classList.toggle('scrolled', window.scrollY > 40);
+  });
+  const navToggle = document.getElementById('navToggle');
+  const navLinks = document.getElementById('navLinks');
+  navToggle.addEventListener('click', () => navLinks.classList.toggle('open'));
+  function closeNav(){ navLinks.classList.remove('open'); }
+
+  // Scroll reveal
+  const revealEls = document.querySelectorAll('.reveal-on-scroll');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('in'); });
+  }, { threshold: 0.15 });
+  revealEls.forEach(el => io.observe(el));
+
+  // Signature reveal panel (pointer-follow mask)
+  const panel = document.getElementById('revealPanel');
+  const hidden = document.getElementById('revealHidden');
+  let autoAngle = 0, autoRAF = null, userActive = false, idleTimer = null;
+
+  function setMask(x, y){
+    hidden.style.setProperty('--mx', x + '%');
+    hidden.style.setProperty('--my', y + '%');
+  }
+  function autoScan(){
+    autoAngle += 0.012;
+    const x = 50 + Math.sin(autoAngle) * 32;
+    const y = 50 + Math.cos(autoAngle * 0.8) * 24;
+    setMask(x, y);
+    autoRAF = requestAnimationFrame(autoScan);
+  }
+  autoScan();
+
+  function handlePointer(clientX, clientY){
+    userActive = true;
+    if (autoRAF) { cancelAnimationFrame(autoRAF); autoRAF = null; }
+    const rect = panel.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * 100;
+    const y = ((clientY - rect.top) / rect.height) * 100;
+    setMask(Math.max(0,Math.min(100,x)), Math.max(0,Math.min(100,y)));
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { userActive = false; autoScan(); }, 2200);
+  }
+  panel.addEventListener('mousemove', (e) => handlePointer(e.clientX, e.clientY));
+  panel.addEventListener('touchmove', (e) => {
+    if (e.touches[0]) handlePointer(e.touches[0].clientX, e.touches[0].clientY);
+  }, {passive:true});
+
+  // Team carousel
+  const slidesEl = document.getElementById('teamSlides');
+  const cards = slidesEl.children;
+  const dotsWrap = document.getElementById('teamDots');
+  let current = 0;
+  for (let i=0; i<cards.length; i++){
+    const d = document.createElement('button');
+    d.className = 'team-dot' + (i===0 ? ' active' : '');
+    d.addEventListener('click', () => goTo(i));
+    dotsWrap.appendChild(d);
+  }
+  function update(){
+    slidesEl.style.transform = `translateX(-${current * 100}%)`;
+    [...dotsWrap.children].forEach((d,i) => d.classList.toggle('active', i===current));
+  }
+  function goTo(i){ current = (i + cards.length) % cards.length; update(); }
+  document.getElementById('teamPrev').addEventListener('click', () => goTo(current - 1));
+  document.getElementById('teamNext').addEventListener('click', () => goTo(current + 1));
+
+  // swipe support on mobile
+  let touchStartX = 0;
+  slidesEl.addEventListener('touchstart', (e) => touchStartX = e.touches[0].clientX, {passive:true});
+  slidesEl.addEventListener('touchend', (e) => {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(dx) > 40) goTo(current + (dx < 0 ? 1 : -1));
+  }, {passive:true});
+</script>
+
+</body>
+</html>
